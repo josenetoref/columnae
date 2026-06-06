@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Dashboard de Custo Fixo</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#13161c; --surface:#1a1e26; --surface2:#222730; --border:#2a3038;
+    --text:#eef0f3; --muted:#8a93a3; --primary:#22d39a; --warn:#f59e0b; --danger:#ef4444;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 24px;min-height:100vh}
+  .wrap{max-width:1400px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:32px}
+  .eyebrow{display:flex;align-items:center;gap:8px;font-size:11px;text-transform:uppercase;letter-spacing:.18em;color:var(--muted);margin-bottom:8px}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--primary)}
+  h1{font-family:'Instrument Serif',serif;font-size:48px;font-weight:400;letter-spacing:-.02em;line-height:1}
+  h1 em{color:var(--muted);font-style:italic}
+  .sub{margin-top:10px;font-size:13px;color:var(--muted);max-width:520px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
+  .btn:hover{background:var(--surface2)}
+  .btn-primary{background:var(--primary);color:#0a1410;border-color:var(--primary);font-weight:600}
+  .btn-primary:hover{opacity:.9;background:var(--primary)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+  .kpi{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:20px;position:relative;overflow:hidden}
+  .kpi::after{content:"";position:absolute;top:-30px;right:-30px;width:100px;height:100px;background:rgba(34,211,154,.06);border-radius:50%;filter:blur(20px)}
+  .kpi-label{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:500}
+  .kpi-value{font-family:'Instrument Serif',serif;font-size:32px;margin-top:14px;line-height:1;letter-spacing:-.01em}
+  .kpi-value.warn{color:var(--warn)} .kpi-value.danger{color:var(--danger)}
+  .kpi-sub{margin-top:8px;font-size:12px;color:var(--muted)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:20px}
+  .card-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
+  .card-head h3{font-size:14px;font-weight:600}
+  .card-head span{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+  .chart-box{position:relative;height:280px}
+  .chart-box.small{height:200px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500;text-align:left;padding:8px 6px;border-bottom:1px solid var(--border)}
+  td{padding:10px 6px;border-bottom:1px solid rgba(42,48,56,.5);vertical-align:middle}
+  tr:last-child td{border:none}
+  tr:hover td{background:var(--surface2)}
+  .ta-r{text-align:right} .tabular{font-variant-numeric:tabular-nums}
+  .bar-bg{background:#2a3038;border-radius:99px;height:6px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:99px;transition:.3s}
+  .scroll{max-height:380px;overflow-y:auto}
+  .scroll::-webkit-scrollbar{width:6px}
+  .scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+  footer{margin-top:40px;text-align:center;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+  .drop{border:2px dashed var(--border);border-radius:18px;padding:40px;text-align:center;margin-bottom:24px;transition:.2s;cursor:pointer}
+  .drop:hover,.drop.over{border-color:var(--primary);background:var(--surface)}
+  .drop h2{font-family:'Instrument Serif',serif;font-size:28px;font-weight:400;margin-bottom:8px}
+  .drop p{color:var(--muted);font-size:13px;margin-bottom:14px}
+  .drop code{background:var(--surface2);padding:2px 8px;border-radius:6px;font-size:12px;color:var(--text)}
+  .toast{position:fixed;bottom:24px;right:24px;background:var(--surface2);border:1px solid var(--border);padding:12px 18px;border-radius:12px;font-size:13px;opacity:0;transition:.3s;pointer-events:none}
+  .toast.show{opacity:1}
+  .hidden{display:none}
+  @media(max-width:900px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .grid2{grid-template-columns:1fr}
+    h1{font-size:36px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="eyebrow"><span class="dot"></span><span id="period">Custos fixos · Demo</span></div>
+      <h1>Visão geral <em>do comprometimento</em></h1>
+      <p class="sub">Carregue um arquivo CSV ou Excel com suas categorias e fornecedores para popular o dashboard.</p>
+    </div>
+    <div class="actions">
+      <input type="file" id="file" accept=".csv,.xlsx,.xls" class="hidden" />
+      <button class="btn" onclick="document.getElementById('file').click()">📁 Carregar arquivo</button>
+      <button class="btn" onclick="downloadTemplate()">⬇ Baixar modelo</button>
+      <button class="btn btn-primary" onclick="loadDemo()">▶ Dados demo</button>
+    </div>
+  </header>
+
+  <div id="dropZone" class="drop">
+    <h2>Solte seu arquivo aqui</h2>
+    <p>Aceita <code>.csv</code>, <code>.xlsx</code> ou <code>.xls</code>. O arquivo deve ter duas abas/seções: <strong>categorias</strong> e <strong>fornecedores</strong>, cada uma com colunas <code>nome</code> e <code>valor</code>.</p>
+    <p style="margin-top:10px"><button class="btn" onclick="downloadTemplate()">Baixar modelo de exemplo</button></p>
+  </div>
+
+  <div id="dashboard" class="hidden">
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">💰 Total comprometido</div><div class="kpi-value" id="kpiTotal">—</div><div class="kpi-sub" id="kpiTotalSub">—</div></div>
+      <div class="kpi"><div class="kpi-label">📊 Maior categoria</div><div class="kpi-value warn" id="kpiCat">—</div><div class="kpi-sub" id="kpiCatSub">—</div></div>
+      <div class="kpi"><div class="kpi-label">👤 Maior fornecedor</div><div class="kpi-value warn" id="kpiForn">—</div><div class="kpi-sub" id="kpiFornSub">—</div></div>
+      <div class="kpi"><div class="kpi-label">⚠ Sem categoria</div><div class="kpi-value danger" id="kpiSem">—</div><div class="kpi-sub" id="kpiSemSub">—</div></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-head"><h3>Distribuição por categoria</h3><span>Top 8</span></div>
+        <div class="chart-box"><canvas id="catChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Top fornecedores</h3><span>Por valor</span></div>
+        <div class="chart-box"><canvas id="fornChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-head"><h3>Comprometimento por categoria</h3><span id="catCount"></span></div>
+        <div class="scroll"><table><thead><tr><th>Categoria</th><th class="ta-r">Valor</th><th class="ta-r">%</th><th style="width:120px">Comp.</th></tr></thead><tbody id="catTable"></tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Comprometimento por fornecedor</h3><span id="fornCount"></span></div>
+        <div class="scroll"><table><thead><tr><th>Fornecedor</th><th class="ta-r">Valor</th><th class="ta-r">%</th><th style="width:120px">Comp.</th></tr></thead><tbody id="fornTable"></tbody></table></div>
+      </div>
+    </div>
+
+    <footer>Dashboard offline · Funciona em qualquer navegador</footer>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const palette=['#22d39a','#5b8def','#f59e0b','#ef4444','#a78bfa','#06b6d4','#ec4899','#84cc16','#f97316','#14b8a6','#8b5cf6','#eab308','#3b82f6','#6b7280'];
+const fmtBRL=v=>'R$ '+Math.round(v).toLocaleString('pt-BR');
+const fmtPct=v=>v.toFixed(1).replace('.',',')+'%';
+const barColor=p=>p>=30?'#ef4444':p>=15?'#f59e0b':'#22d39a';
+let charts={};
+
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800);}
+
+function render(cats,forns){
+  cats=cats.filter(c=>c.val>0).sort((a,b)=>b.val-a.val);
+  forns=forns.filter(c=>c.val>0).sort((a,b)=>b.val-a.val);
+  const total=cats.reduce((s,c)=>s+c.val,0);
+  if(!total){toast('Nenhum valor válido encontrado');return;}
+
+  document.getElementById('dashboard').classList.remove('hidden');
+  document.getElementById('dropZone').classList.add('hidden');
+
+  // KPIs
+  document.getElementById('kpiTotal').textContent=fmtBRL(total);
+  document.getElementById('kpiTotalSub').textContent=cats.length+forns.length+' itens';
+  document.getElementById('kpiCat').textContent=fmtPct(cats[0].val/total*100);
+  document.getElementById('kpiCatSub').textContent=cats[0].name;
+  document.getElementById('kpiForn').textContent=forns[0]?fmtPct(forns[0].val/total*100):'—';
+  document.getElementById('kpiFornSub').textContent=forns[0]?.name||'—';
+  const sem=cats.find(c=>/sem\s*categoria/i.test(c.name));
+  if(sem){document.getElementById('kpiSem').textContent=fmtPct(sem.val/total*100);document.getElementById('kpiSemSub').textContent=fmtBRL(sem.val)+' não classificados';}
+  else{document.getElementById('kpiSem').textContent='0,0%';document.getElementById('kpiSemSub').textContent='Tudo classificado';}
+
+  // Tables
+  document.getElementById('catCount').textContent=cats.length+' itens';
+  document.getElementById('fornCount').textContent=forns.length+' itens';
+  fillTable('catTable',cats,total,Math.max(...cats.map(c=>c.val)));
+  fillTable('fornTable',forns,total,Math.max(...forns.map(c=>c.val)));
+
+  // Charts
+  Object.values(charts).forEach(c=>c.destroy());
+  charts.cat=makeDonut('catChart',cats.slice(0,8),cats.slice(8).reduce((s,c)=>s+c.val,0),total);
+  charts.forn=makeBar('fornChart',forns.slice(0,10),total);
+}
+
+function fillTable(id,rows,total,max){
+  const tb=document.getElementById(id);tb.innerHTML='';
+  rows.forEach(r=>{
+    const pct=r.val/total*100,color=barColor(pct),w=r.val/max*100;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${r.name}</td><td class="ta-r tabular">${fmtBRL(r.val)}</td><td class="ta-r tabular" style="color:${color};font-weight:500">${fmtPct(pct)}</td><td><div class="bar-bg"><div class="bar-fill" style="width:${w}%;background:${color}"></div></div></td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function makeDonut(id,rows,rest,total){
+  const data=rest>0?[...rows,{name:'Outras',val:rest}]:rows;
+  return new Chart(document.getElementById(id),{type:'doughnut',
+    data:{labels:data.map(d=>d.name),datasets:[{data:data.map(d=>d.val),backgroundColor:data.map((_,i)=>palette[i%palette.length]),borderColor:'#1a1e26',borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',
+      plugins:{legend:{position:'right',labels:{color:'#8a93a3',font:{size:11},boxWidth:10,padding:8}},
+        tooltip:{callbacks:{label:c=>' '+fmtBRL(c.parsed)+' ('+fmtPct(c.parsed/total*100)+')'}}}}});
+}
+
+function makeBar(id,rows,total){
+  return new Chart(document.getElementById(id),{type:'bar',
+    data:{labels:rows.map(r=>r.name),datasets:[{data:rows.map(r=>r.val),backgroundColor:rows.map(r=>barColor(r.val/total*100)),borderRadius:6}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fmtBRL(c.parsed.x)+' ('+fmtPct(c.parsed.x/total*100)+')'}}},
+      scales:{x:{grid:{color:'rgba(138,147,163,.1)'},ticks:{color:'#8a93a3',font:{size:11},callback:v=>'R$'+Math.round(v/1000)+'k'}},
+        y:{grid:{display:false},ticks:{color:'#eef0f3',font:{size:11}}}}}});
+}
+
+// ---- File parsing ----
+function parseFile(file){
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const data=new Uint8Array(e.target.result);
+      const wb=XLSX.read(data,{type:'array'});
+      let cats=[],forns=[];
+      wb.SheetNames.forEach(n=>{
+        const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:''});
+        const parsed=rows.map(r=>{
+          const k=Object.keys(r);
+          const nameKey=k.find(x=>/nome|name|categoria|fornecedor|descri/i.test(x))||k[0];
+          const valKey=k.find(x=>/valor|value|val|amount|total/i.test(x))||k[1];
+          const v=parseFloat(String(r[valKey]).replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3})/g,'').replace(',','.'));
+          return{name:String(r[nameKey]||'').trim(),val:isNaN(v)?0:v};
+        }).filter(r=>r.name);
+        if(/forn|supplier|vendor/i.test(n))forns=parsed;
+        else if(/cat/i.test(n))cats=parsed;
+        else if(!cats.length)cats=parsed;
+        else if(!forns.length)forns=parsed;
+      });
+      if(!cats.length&&!forns.length){toast('Arquivo vazio ou inválido');return;}
+      render(cats,forns);
+      toast('Dados carregados ✓');
+    }catch(err){console.error(err);toast('Erro ao ler arquivo: '+err.message);}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+document.getElementById('file').addEventListener('change',e=>{if(e.target.files[0])parseFile(e.target.files[0]);});
+const dz=document.getElementById('dropZone');
+['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('over');}));
+dz.addEventListener('drop',e=>{if(e.dataTransfer.files[0])parseFile(e.dataTransfer.files[0]);});
+dz.addEventListener('click',()=>document.getElementById('file').click());
+
+function downloadTemplate(){
+  const wb=XLSX.utils.book_new();
+  const cats=[['nome','valor'],['Antecipação de Lucros',55500],['Ajuda de custo',45250],['Sem Categoria',23084],['Marketing e Publicidade',7400],['Software',5452.37],['Telefonia e Internet',4117.87]];
+  const forns=[['nome','valor'],['Marcelo Yuri',36500],['SANTANDER',20000],['Kaique Lima',15000],['Alexandre Gondin',14000],['Facebook Brasil',6000]];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(cats),'categorias');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(forns),'fornecedores');
+  XLSX.writeFile(wb,'modelo_dashboard.xlsx');
+}
+
+function loadDemo(){
+  const cats=[{name:'Antecipação de Lucros',val:55500},{name:'Ajuda de custo',val:45250},{name:'Sem Categoria',val:23084},{name:'Marketing e Publicidade',val:7400},{name:'Software / Licença',val:5452.37},{name:'Telefonia e Internet',val:4117.87},{name:'Honorários Contábeis',val:2237.39},{name:'Leasing',val:1866.72},{name:'Salários',val:1747.39},{name:'Manutenção',val:1722.02},{name:'Outras Imobilizações',val:1500},{name:'Honorários Advocatícios',val:1000},{name:'Free Lancer',val:1000}];
+  const forns=[{name:'Marcelo Yuri',val:36500},{name:'SANTANDER',val:20000},{name:'Kaique Lima Scariot',val:15000},{name:'Alexandre Gondin',val:14000},{name:'CAIO MATSUMOTO',val:6097},{name:'Facebook Brasil',val:6000},{name:'P.H. GOMES FARIAS',val:6000},{name:'Daniel Gorski',val:5000},{name:'Dayane Vieira',val:4500},{name:'Jose A. Cardoso',val:4500},{name:'ASSERTIVA',val:4462.47},{name:'Leane Azevedo',val:3500}];
+  render(cats,forns);
+}
+</script>
+</body>
+</html>
